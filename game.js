@@ -547,7 +547,6 @@ function launchBerlinWall(rr, rc, ownerColor, onComplete) {
       const victim = board[nr][srObj.c];
       if (victim) {
         if (isRoyal(victim)) {
-          // Cannot kill Kings/Tsars — knock Royal safely to an adjacent empty tile and vanish
           const escape = ALL_DIRS.map(([dr, dc]) => ({ r: nr + dr, c: srObj.c + dc })).find(s => inBounds(s.r, s.c) && !board[s.r][s.c]);
           if (escape) {
             board[escape.r][escape.c] = victim;
@@ -584,9 +583,14 @@ function launchBerlinWall(rr, rc, ownerColor, onComplete) {
 
 function triggerTidalWave(kr, kc, ownerColor) {
   const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
-  logMsg(`🌊 <strong>DOMAIN EXPANSION: TIDAL WAVE!</strong> ${who} Royal unleashes a circular tsunami!`);
+  logMsg(`🌊 <strong>DOMAIN EXPANSION: TIDAL WAVE!</strong> ${who} Royal plunges the world into darkness and unleashes a massive tsunami!`);
 
-  // Visual wave ring on board
+  // Full-screen pitch-black eclipse + returning light + huge circular tsunami ripple
+  document.body.classList.remove('domain-blackout');
+  void document.body.offsetWidth;
+  document.body.classList.add('domain-blackout');
+  setTimeout(() => document.body.classList.remove('domain-blackout'), 1850);
+
   const ring = document.createElement('div');
   ring.className = 'tidal-ring';
   const vCol = playerColor === 'w' ? kc : 7 - kc;
@@ -594,7 +598,7 @@ function triggerTidalWave(kr, kc, ownerColor) {
   ring.style.left = `${(vCol + 0.5) * 12.5}%`;
   ring.style.top = `${(vRow + 0.5) * 12.5}%`;
   document.getElementById('board-wrap').appendChild(ring);
-  setTimeout(() => ring.remove(), 950);
+  setTimeout(() => ring.remove(), 1850);
 
   // Process outer rings first (radius 3 -> 1) so knockbacks cascade outward cleanly
   for (let dist = 3; dist >= 1; dist--) {
@@ -1137,7 +1141,7 @@ function handleTargetClick(r, c) {
     playerBoxUses.necromancy--;
     const revived = fallenAllies[playerColor].shift();
     const np = makePiece(revived.type, playerColor, revived.baseType);
-    np.summonCapsLeft = null; // Immortal — never dips!
+    np.summonCapsLeft = null;
     board[r][c] = np;
     logMsg(`💀 <strong>NECROMANCY!</strong> Revived an immortal <strong>${PIECE_META[revived.type].name}</strong>!`);
     targetMode = null;
@@ -1502,7 +1506,6 @@ function renderAll() {
       if (!vis) sq.classList.add('fogged');
     }
 
-    // Subtle warning dot on player's own planted mines
     if (activeMines.some(m => m.r === r && m.c === c && m.ownerColor === playerColor)) {
       const mDot = document.createElement('div');
       mDot.style.cssText = 'position:absolute; bottom:3px; right:4px; font-size:0.65rem; opacity:0.85; pointer-events:none; z-index:3;';
@@ -1522,7 +1525,6 @@ function renderAll() {
       }
       const span = document.createElement('span');
       span.className = `piece ${p.color === 'w' ? 'white' : 'black'}`;
-      // Gaslit Queen looks like a Pawn to the opponent, with a subtle mask badge to her owner
       const displayType = (p.gaslit && p.color !== playerColor) ? 'P' : p.type;
       span.textContent = PIECE_META[displayType][p.color];
       sq.appendChild(span);
