@@ -1,16 +1,24 @@
 go to not-ptyr.github.io/illess to play
 
-version: "The Limited Content Update" (1.1)
+version: "AURA UPDATE💀" (1.2)
 
 !! - MAJOR
 ! - important
 ^ - Note
 
-!! Like, a BUNCH of new enchantments for everyone.
-  ^ knight isnt a favorite on release, he was just a showcase of the full rarity spectrum.
+^ i have lost my marbles
 
+! AURA UNBOX AND ENCHANTMENT EFFECTS- BOOIII- REEEEEEEEEEEEEEEEEEEEEEE-- 💀💀💀
+
+!! \*FEELS THE AURA OF THE BRAND NEW ENCHANTMENTS*
+  ^ LE SIGMA AURA ENCHANTMENTS ARE:
+  +10000 AURA WALK - ANCIENT, LE KINGITY WALKS 3 TILES FORWARD, UNBOTHERED BY DIDIBLUDS LIKE LE SIGMA HE IS, FORCING LA DIDDENBLUDDERNS INTO SELF-DESTRUCTING CUZ HE GOT SIGMA AURA... 💀💀💀
+  MAIN CHARACTER SYNDROME - MYTHICAL, PAWN ASSUMES HE'S THE KING HERE NOW.. PULLS A SIGMA MOVE BY GETTING A 2ND LIFE.. BUT THEN BECOMES A DIDIBLUD QUEEN💀💀💀  
+  DOMAIN EXPANSION: INFINITE VOID - ANCIENT, LA BISHOP DOES LE DOMAIN YO IKI TENKAI EXPANSIONA AND THEN KILLS EVERYONE (Except the Royal) ON IT'S DIAGONALS WITH LE AURA EFFECTS LIKE LA SIGMA HE IS. \*W BISHOP*
 previous patch:
 
 !! game released
 
 ! you can now sell duplicate abilities and enchantments
+
+^ you guys are NOT ready for the next update man
