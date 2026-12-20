@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ILLESS — Illegal Chess</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="ui-pc">
+
+<header>
+  <div class="brand">♟️ ILLESS <span>ILLEGAL CHESS</span></div>
+
+  <!-- PC Top Nav -->
+  <nav class="top-nav pc-only">
+    <button id="tab-play" class="active-tab" onclick="switchView('play')">⚔️ Arena</button>
+    <button id="tab-inv" onclick="switchView('inv')">🎒 Loadout</button>
+    <button id="tab-shop" onclick="switchView('shop')">🎰 Shop</button>
+  </nav>
+
+  <div class="stats-wrap">
+    <button id="ui-mode-btn" class="ui-mode-btn" onclick="cycleUiMode()" title="Switch between Auto, Mobile UI, and PC UI">🖥️ UI: Auto</button>
+    <div class="stat-badge elo-badge">🏆 <span id="elo-count">200</span></div>
+    <div class="stat-badge gelo-badge">🪙 <span id="gelo-count">250</span></div>
+  </div>
+</header>
+
+<main>
+  <!-- ARENA VIEW -->
+  <section id="view-play" class="view active">
+    <div class="arena">
+      <div class="board-col">
+        <div class="board-wrap" id="board-wrap" oncontextmenu="return false;">
+          <div class="board" id="board"></div>
+          <svg id="arrow-layer" viewBox="0 0 800 800">
+            <defs>
+              <marker id="arrowhead" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+                <polygon points="0 0, 4 2, 0 4" fill="rgba(251, 191, 36, 0.9)" />
+              </marker>
+            </defs>
+          </svg>
+        </div>
+        <div class="board-controls">
+          <span id="turn-indicator" style="font-weight:700;">White's Turn (T1)</span>
+          <span id="target-banner" style="color:var(--gold); font-weight:700;"></span>
+          <div style="display:flex; gap:4px; align-items:center;">
+            <button id="arrow-mode-btn" onclick="toggleArrowMode()" title="Draw planning arrows (or Right-Click drag)">🏹 Off</button>
+            <button id="side-toggle-btn" onclick="togglePlayerColor()">⚪ White</button>
+            <button onclick="startNewGame()">🔄 New</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud">
+        <!-- Mobile Sub-Tabs -->
+        <div class="mobile-hud-tabs mobile-only">
+          <button id="mhud-btn-abils" class="active-tab" onclick="switchMobileHudTab('abils')">⚡ Abilities</button>
+          <button id="mhud-btn-bots" onclick="switchMobileHudTab('bots')">🤖 Bots</button>
+          <button id="mhud-btn-feed" onclick="switchMobileHudTab('feed')">📜 Feed</button>
+        </div>
+
+        <!-- Bot Pane -->
+        <div id="mpane-bots" class="m-pane">
+          <div class="bot-bar">
+            <button class="bot-btn active-tab" id="bot-easer" onclick="selectBot('easer')">Easer (190)<small>5–50 Gelo</small></button>
+            <button class="bot-btn" id="bot-norem" onclick="selectBot('norem')">Norem (450)<small>100–250 Gelo</small></button>
+            <button class="bot-btn" id="bot-harrid" onclick="selectBot('harrid')">Harrid (1000)<small>350–500 Gelo</small></button>
+          </div>
+          <div id="bot-loadout-info" style="font-size:0.7rem; color:var(--muted); margin-top:4px;"></div>
+        </div>
+
+        <!-- Abilities Pane -->
+        <div id="mpane-abils" class="m-pane m-active" style="gap:6px;">
+          <div class="ability-section">
+            <h4>📦 Box Abilities</h4>
+            <div class="abil-grid" id="hud-box-abils"></div>
+          </div>
+          <div class="ability-section">
+            <h4>✨ Piece Enchants</h4>
+            <div class="abil-grid" id="hud-piece-enchants"></div>
+          </div>
+        </div>
+
+        <!-- Match Feed Pane -->
+        <div id="mpane-feed" class="m-pane log-section">
+          <div class="pc-only" style="font-size:0.68rem; text-transform:uppercase; color:var(--muted); margin-bottom:3px;">📜 Match Feed</div>
+          <div class="log-box" id="match-log"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INVENTORY VIEW -->
+  <section id="view-inv" class="view">
+    <div class="mobile-subview-tabs mobile-only">
+      <button id="minv-tab-box" class="active-tab" onclick="switchMobileSubCard('inv', 'box')">📦 Box Slots</button>
+      <button id="minv-tab-ench" onclick="switchMobileSubCard('inv', 'ench')">🔮 Piece Enchants</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="card m-card-active" id="inv-card-box">
+        <h3>
+          <span>📦 Box Inventory (<span id="box-slot-count">0/2</span>)</span>
+          <button class="gold-btn" onclick="stretchBox()">+1 Slot (500 Gelo)</button>
+        </h3>
+        <div style="font-size:0.72rem; color:var(--muted); margin-bottom:4px;">Equipped Slots (tap to remove • stack duplicates for extra uses):</div>
+        <div id="eq-box-bar" class="eq-bar"></div>
+        <div id="inv-box-list" class="card-scroll"></div>
+      </div>
+
+      <div class="card" id="inv-card-ench">
+        <h3>
+          <span>🔮 Piece Enchants</span>
+          <button class="gold-btn" id="stretch-piece-btn" onclick="stretchSelectedPiece()">Stretch +1 (500 Gelo)</button>
+        </h3>
+        <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px;" id="piece-selector"></div>
+        <div id="piece-slot-info" style="font-size:0.75rem; color:var(--gold); margin-bottom:4px;"></div>
+        <div id="eq-enchant-bar" class="eq-bar"></div>
+        <div id="inv-enchant-list" class="card-scroll"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SHOP VIEW -->
+  <section id="view-shop" class="view">
+    <div class="mobile-subview-tabs mobile-only">
+      <button id="mshop-tab-box" class="active-tab" onclick="switchMobileSubCard('shop', 'box')">📦 Mystery Box</button>
+      <button id="mshop-tab-ench" onclick="switchMobileSubCard('shop', 'ench')">✨ Enchant Tome</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="card m-card-active" id="shop-card-box">
+        <h3><span>📦 Mystery Ability Box</span> <span class="pill" style="background:#1e293b;">100 Gelo</span></h3>
+        <p style="font-size:0.8rem; color:var(--muted); margin-bottom:6px;">Unbox player abilities! Duplicate copies stack in your Box slots for extra uses per game.</p>
+        <div class="pity-bar" id="box-pity-info"></div>
+        <div class="boost-row">
+          <button onclick="adjBoost('box', -1)">-</button>
+          <span>Luck Boosts: <strong id="box-boost-num">0</strong> / 5</span>
+          <button onclick="adjBoost('box', 1)">+</button>
+        </div>
+        <button class="primary" style="width:100%; padding:11px;" onclick="rollGacha('box')">
+          🎲 Unbox Mystery Ability (<span id="box-cost">100</span> Gelo)
+        </button>
+
+        <div style="margin-top:auto; padding-top:12px; border-top:1px solid var(--border); display:flex; gap:8px;">
+          <button onclick="grantDebugGelo()">+500 Test Gelo</button>
+          <button onclick="resetSave()" style="color:#f43f5e;">Reset Save</button>
+        </div>
+      </div>
+
+      <div class="card" id="shop-card-ench">
+        <h3><span>✨ Enchantment Tome</span> <span class="pill" style="background:#1e293b;">300 Gelo</span></h3>
+        <p style="font-size:0.8rem; color:var(--muted); margin-bottom:6px;">Unbox hidden piece enchants across all 7 rarities (Common to Ancient). Stack duplicates for more charges!</p>
+        <div class="pity-bar" id="ench-pity-info"></div>
+        <div class="boost-row">
+          <button onclick="adjBoost('enchant', -1)">-</button>
+          <span>Luck Boosts: <strong id="ench-boost-num">0</strong> / 2</span>
+          <button onclick="adjBoost('enchant', 1)">+</button>
+        </div>
+        <button class="primary" style="width:100%; padding:11px;" onclick="rollGacha('enchant')">
+          🔮 Unbox Enchant (<span id="ench-cost">300</span> Gelo)
+        </button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Mobile Thumb Bottom Navigation Bar -->
+<nav class="mobile-bottom-nav mobile-only">
+  <button id="mtab-play" class="active-tab" onclick="switchView('play')">⚔️ Arena</button>
+  <button id="mtab-inv" onclick="switchView('inv')">🎒 Loadout</button>
+  <button id="mtab-shop" onclick="switchView('shop')">🎰 Shop</button>
+</nav>
+
+<!-- GACHA DOPAMINE MODAL -->
+<div id="gacha-modal" onclick="closeGacha()">
+  <div class="gacha-card" id="gacha-card" onclick="event.stopPropagation()">
+    <div id="gacha-rarity" style="font-weight:900; letter-spacing:2px; font-size:0.88rem;">RARITY</div>
+    <div id="gacha-icon" style="font-size:3.2rem; margin:10px 0;">🎁</div>
+    <h2 id="gacha-name" style="margin-bottom:6px; font-size:1.25rem;">Item Name</h2>
+    <div id="gacha-target" style="font-size:0.78rem; color:var(--gold); margin-bottom:8px;"></div>
+    <p id="gacha-desc" style="font-size:0.84rem; color:var(--muted); margin-bottom:14px;"></p>
+    <button class="primary" onclick="closeGacha()">Awesome!</button>
+  </div>
+</div>
+
+<!-- PIECE PICKER MODAL -->
+<div id="picker-modal">
+  <div class="picker-box">
+    <h3 id="picker-title" style="font-size:1rem;">Choose a Piece</h3>
+    <div class="picker-grid" id="picker-grid"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
