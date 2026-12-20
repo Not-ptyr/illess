@@ -22,6 +22,7 @@ let botEnchants = { P: [], R: [], N: [], B: [], Q: [], K: [] };
 let activeMines = []; // { r, c, ownerColor }
 let confusionTurns = 0;
 let confusionMap = {};
+let extraTurnsLeft = 0;
 let fallenAllies = { w: [], b: [] };
 
 let invSelectedPiece = 'N';
@@ -88,6 +89,9 @@ function makePiece(type, color, baseType = null) {
     bombed: false,
     tsarIronGuard: false,
     gaslit: false,
+    mainCharacter: false,
+    lobotomized: false,
+    frozenTurns: 0,
     charges,
     ponTurns: 0,
     knightPosTurns: 0,
@@ -144,6 +148,7 @@ function startNewGame() {
   activeMines = [];
   confusionTurns = 0;
   confusionMap = {};
+  extraTurnsLeft = 0;
   fallenAllies = { w: [], b: [] };
   selected = null;
   validMoves = [];
@@ -168,7 +173,7 @@ function startNewGame() {
    ======================================================================== */
 function getPseudoMoves(r, c, bState = board) {
   const p = bState[r][c];
-  if (!p) return [];
+  if (!p || p.frozenTurns > 0) return [];
   const moves = [];
   const enemy = p.color === 'w' ? 'b' : 'w';
 
@@ -340,16 +345,26 @@ function checkMineDetonation(r, c) {
 
 function executeMove(sr, sc, move) {
   if (gameOverFlag) return;
-  historyStack.push(JSON.stringify({ board, turn, turnNum, playerBoxUses, botBoxUses, duplicatesUsedThisTurn, activeMines, confusionTurns, confusionMap, fallenAllies }));
+  historyStack.push(JSON.stringify({ board, turn, turnNum, playerBoxUses, botBoxUses, duplicatesUsedThisTurn, activeMines, confusionTurns, confusionMap, extraTurnsLeft, fallenAllies }));
   if (historyStack.length > 10) historyStack.shift();
   arrows = [];
   const p = board[sr][sc];
   const target = board[move.r][move.c];
 
+  if (p.lobotomized) {
+    p.lobotomized = false;
+    logMsg(`🤡 Lobotomy wore off — revealed <strong>${p.color === playerColor ? 'Your' : "Bot's"} ${PIECE_META[p.type].name}</strong>!`);
+  }
+  if (target?.lobotomized) {
+    target.lobotomized = false;
+    logMsg(`🤡 Revealed <strong>${target.color === playerColor ? 'Your' : "Bot's"} ${PIECE_META[target.type].name}</strong>!`);
+  }
+
   if (p.sandiSteps > 0) spawnSandevistanGhost(sr, sc, p);
   move.trample?.forEach(pos => {
     const v = board[pos.r][pos.c];
     if (v && v.color !== p.color && !isRoyal(v)) {
+      v.lobotomized = false;
       logMsg(`🏇 Trampled enemy ${PIECE_META[v.type].name}!`);
       recordFallen(v);
       board[pos.r][pos.c] = null;
@@ -372,7 +387,7 @@ function executeMove(sr, sc, move) {
     }
     if (target.shield) {
       target.shield = false;
-      logMsg(`🛡️ <strong>Blessing Shield</strong> saved ${PIECE_META[target.type].name} and knocked back the attacker!`);
+      logMsg(`🛡️ <strong>2nd-Life Shield</strong> saved ${PIECE_META[target.type].name} and knocked back the attacker!`);
       if (p.type !== 'N' && p.type !== 'PONY') {
         const kr = move.r + Math.sign(sr - move.r) * 2;
         const kc = move.c + Math.sign(sc - move.c) * 2;
@@ -435,9 +450,12 @@ function executeMove(sr, sc, move) {
 
   if (checkMineDetonation(move.r, move.c)) return endTurn();
 
-  if (p.type === 'P' && (move.r === 0 || move.r === 7)) {
-    board[move.r][move.c] = makePiece('Q', p.color, 'Q');
-    logMsg(`👑 Pawn promoted to Queen!`);
+  const promoRow = p.mainCharacter ? (p.color === 'w' ? 2 : 5) : (p.color === 'w' ? 0 : 7);
+  if (p.type === 'P' && (p.color === 'w' ? move.r <= promoRow : move.r >= promoRow)) {
+    const promotedQ = makePiece('Q', p.color, 'Q');
+    if (p.shield) promotedQ.shield = true;
+    board[move.r][move.c] = promotedQ;
+    logMsg(p.mainCharacter ? `👑 <strong>MAIN CHARACTER MOMENT!</strong> Protagonist Pawn promoted 2 rows early into a Queen!` : `👑 Pawn promoted to Queen!`);
   }
   if (target && p.summonCapsLeft !== null && --p.summonCapsLeft <= 0) {
     recordFallen(p);
@@ -492,6 +510,7 @@ function endTurn() {
       if (p.ponTurns > 0) p.ponTurns--;
       if (p.knightPosTurns > 0) p.knightPosTurns--;
       if (p.flamboyantTurns > 0) p.flamboyantTurns--;
+      if (p.frozenTurns > 0) p.frozenTurns--;
     }
   }
   if (confusionTurns > 0) {
@@ -503,6 +522,15 @@ function endTurn() {
   validMoves = [];
   targetMode = null;
   duplicatesUsedThisTurn = 0;
+
+  if (extraTurnsLeft > 0) {
+    extraTurnsLeft--;
+    logMsg(`💀 <strong>EXTRA TURN!</strong> Opponent is still trying to process what just sprinted across the screen!`);
+    renderAll();
+    if (turn === botColor) setTimeout(runBotTurn, 380);
+    return;
+  }
+
   turn = turn === 'w' ? 'b' : 'w';
   if (turn === 'w') turnNum++;
   if (isSideInCheck(turn)) {
@@ -513,8 +541,121 @@ function endTurn() {
 }
 
 /* ========================================================================
-   ANIMATED SPECIAL ENCHANTS: BERLIN WALL, TIDAL WAVE, CHAFFIA
+   V1.3 LOBOTOMISED & V1.2 AURA VFX & SPECIAL ABILITIES
    ======================================================================== */
+function triggerLobotomy(ownerColor) {
+  const who = ownerColor === playerColor ? 'You' : `<strong>${BOTS[currentBot].name}</strong>`;
+  const slots = [];
+  const pieces = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = board[r][c];
+    if (p && !isRoyal(p)) {
+      slots.push({ r, c });
+      pieces.push(p);
+    }
+  }
+  for (let i = pieces.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+  }
+  slots.forEach((pos, idx) => {
+    const p = pieces[idx];
+    p.color = Math.random() < 0.5 ? 'w' : 'b';
+    p.lobotomized = true;
+    board[pos.r][pos.c] = p;
+  });
+  logMsg(`🧠 <strong>LOBOTOMY!</strong> ${who} shuffled <strong>${pieces.length}</strong> pieces between both players — every non-Royal is now a mystery 🤡 until moved!`);
+}
+
+function triggerDidYouSeeThat(ownerColor) {
+  const who = ownerColor === playerColor ? 'You' : `<strong>${BOTS[currentBot].name}</strong>`;
+  const skel = document.createElement('div');
+  skel.className = 'skeleton-sprint';
+  skel.textContent = '💀';
+  document.body.appendChild(skel);
+  setTimeout(() => skel.remove(), 220);
+
+  extraTurnsLeft = 1;
+  logMsg(`🦴 <strong>DID YOU SEE THAT?!</strong> A skeleton sprinted across the screen in 0.15s — enemy is bamboozled! ${who} get <strong>2 turns in a row</strong>!`);
+}
+
+function triggerPawnCast(pr, pc, ownerColor) {
+  const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
+  let stunned = 0;
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!dr && !dc) continue;
+    const nr = pr + dr, nc = pc + dc;
+    if (inBounds(nr, nc) && board[nr][nc]) {
+      board[nr][nc].frozenTurns = 1;
+      stunned++;
+    }
+  }
+  logMsg(`🎙️ <strong>PAWNCAST!</strong> ${who} Pawn started a 3-hour podcast — <strong>${stunned}</strong> surrounding pieces are frozen in brainrot for 1 turn!`);
+}
+
+function triggerAuraWalk(kr, kc, ownerColor) {
+  const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
+  const royal = board[kr][kc];
+  const fwd = ownerColor === 'w' ? -1 : 1;
+
+  document.body.classList.remove('aura-vignette');
+  void document.body.offsetWidth;
+  document.body.classList.add('aura-vignette');
+  setTimeout(() => document.body.classList.remove('aura-vignette'), 1700);
+
+  let curR = kr;
+  let intimidated = 0;
+  const checkAdjacentAura = (rPos, cPos) => {
+    ALL_DIRS.forEach(([dr, dc]) => {
+      const nr = rPos + dr, nc = cPos + dc;
+      const vic = inBounds(nr, nc) ? board[nr][nc] : null;
+      if (vic && vic.color !== ownerColor && !isRoyal(vic) && !isProtectedByBodyguard(nr, nc)) {
+        recordFallen(vic);
+        board[nr][nc] = null;
+        intimidated++;
+      }
+    });
+  };
+
+  checkAdjacentAura(curR, kc);
+  for (let step = 1; step <= 3; step++) {
+    const nr = curR + fwd;
+    if (!inBounds(nr, kc) || board[nr][kc]) break;
+    board[nr][kc] = royal;
+    board[curR][kc] = null;
+    curR = nr;
+    checkAdjacentAura(curR, kc);
+  }
+  logMsg(`🕶️ <strong>+10,000 AURA WALK!</strong> ${who} Royal marched forward unbothered — <strong>${intimidated}</strong> enemies self-destructed from pure intimidation!`);
+}
+
+function triggerInfiniteVoid(br, bc, ownerColor) {
+  const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
+  const wrap = document.getElementById('board-wrap');
+  [45, -45].forEach(deg => {
+    const slash = document.createElement('div');
+    slash.className = 'void-slash';
+    slash.style.setProperty('--ang', `${deg}deg`);
+    wrap.appendChild(slash);
+    setTimeout(() => slash.remove(), 1000);
+  });
+
+  let erased = 0;
+  DIAG_DIRS.forEach(([dr, dc]) => {
+    for (let i = 1; i <= 7; i++) {
+      const nr = br + dr * i, nc = bc + dc * i;
+      if (!inBounds(nr, nc)) break;
+      const vic = board[nr][nc];
+      if (vic && vic.color !== ownerColor && !isRoyal(vic) && !isProtectedByBodyguard(nr, nc)) {
+        recordFallen(vic);
+        board[nr][nc] = null;
+        erased++;
+      }
+    }
+  });
+  logMsg(`🤞 <strong>DOMAIN EXPANSION: INFINITE VOID!</strong> ${who} Bishop erased <strong>${erased}</strong> enemy pieces across its diagonals!`);
+}
+
 function launchBerlinWall(rr, rc, ownerColor, onComplete) {
   const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
   logMsg(`🗿 <strong>BERLIN WALL!</strong> ${who} Rook sacrificed itself to launch 2 Stone Rooks forward!`);
@@ -585,7 +726,6 @@ function triggerTidalWave(kr, kc, ownerColor) {
   const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
   logMsg(`🌊 <strong>DOMAIN EXPANSION: TIDAL WAVE!</strong> ${who} Royal plunges the world into darkness and unleashes a massive tsunami!`);
 
-  // Full-screen pitch-black eclipse + returning light + huge circular tsunami ripple
   document.body.classList.remove('domain-blackout');
   void document.body.offsetWidth;
   document.body.classList.add('domain-blackout');
@@ -600,7 +740,6 @@ function triggerTidalWave(kr, kc, ownerColor) {
   document.getElementById('board-wrap').appendChild(ring);
   setTimeout(() => ring.remove(), 1850);
 
-  // Process outer rings first (radius 3 -> 1) so knockbacks cascade outward cleanly
   for (let dist = 3; dist >= 1; dist--) {
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
       if (Math.max(Math.abs(r - kr), Math.abs(c - kc)) !== dist) continue;
@@ -661,6 +800,18 @@ function tryBotUseAbilityOrEnchant() {
   if (Math.random() > cfg.abilChance) return false;
   const botName = `🤖 <strong>${cfg.name}</strong>`;
 
+  if ((botBoxUses.did_you_see_that || 0) > 0 && turnNum >= 2) {
+    botBoxUses.did_you_see_that--;
+    triggerDidYouSeeThat(botColor);
+    renderAll();
+    return false;
+  }
+  if ((botBoxUses.lobotomy || 0) > 0 && turnNum >= 4) {
+    botBoxUses.lobotomy--;
+    triggerLobotomy(botColor);
+    renderAll();
+    return false;
+  }
   if ((botBoxUses.tsar || 0) > 0 && isSideInCheck(botColor)) {
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
       const p = board[r][c];
@@ -713,7 +864,7 @@ function tryBotUseAbilityOrEnchant() {
     for (let r = 0; r <= 4; r++) for (let c = 0; c < 8; c++) if (isValidSummonSquare(r, c, botColor)) spots.push({ r, c });
     if (spots.length) {
       const sq = spots[Math.floor(Math.random() * spots.length)];
-      const choices = currentBot === 'harrid' ? ['AMAZON', 'GUARD', 'Q', 'PONY'] : ['PONY', 'GUARD', 'N', 'B'];
+      const choices = (currentBot === 'harrid' && turnNum >= 3) ? ['AMAZON', 'GUARD', 'Q', 'PONY'] : ['PONY', 'GUARD', 'N', 'B'];
       const pick = choices[Math.floor(Math.random() * choices.length)];
       botBoxUses.summon--;
       const np = makePiece(pick, botColor, pick === 'AMAZON' ? 'N' : pick);
@@ -751,13 +902,38 @@ function tryBotUseAbilityOrEnchant() {
   }
 
   const botPieces = [];
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (board[r][c]?.color === botColor) botPieces.push({ r, c, p: board[r][c] });
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const bp = board[r][c];
+    if (bp?.color === botColor && bp.frozenTurns <= 0) botPieces.push({ r, c, p: bp });
+  }
   botPieces.sort(() => Math.random() - 0.5);
 
   for (const { r, c, p } of botPieces) {
     for (const [eid, count] of Object.entries(p.charges)) {
       if (count <= 0) continue;
-      if (eid === 'yandere' && isSideInCheck(botColor)) {
+      if (eid === 'pawncast') {
+        p.charges[eid]--;
+        triggerPawnCast(r, c, botColor);
+        renderAll();
+        return false;
+      } else if (eid === 'aura_walk' && turnNum >= 4) {
+        p.charges[eid]--;
+        triggerAuraWalk(r, c, botColor);
+        endTurn();
+        return true;
+      } else if (eid === 'infinite_void' && turnNum >= 3) {
+        p.charges[eid]--;
+        triggerInfiniteVoid(r, c, botColor);
+        endTurn();
+        return true;
+      } else if (eid === 'main_character' && !p.mainCharacter) {
+        p.charges[eid]--;
+        p.mainCharacter = true;
+        p.shield = true;
+        logMsg(`${botName}'s Pawn triggered 👑 <strong>Main Character Syndrome</strong> (+2nd life shield & early promotion)!`);
+        renderAll();
+        return false;
+      } else if (eid === 'yandere' && isSideInCheck(botColor)) {
         let rp = null;
         for (let kr = 0; kr < 8; kr++) for (let kc = 0; kc < 8; kc++) if (board[kr][kc]?.color === botColor && isRoyal(board[kr][kc])) rp = { r: kr, c: kc };
         if (rp) {
@@ -892,9 +1068,14 @@ function runBotTurn() {
 
   const allMoves = [];
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-    if (board[r][c]?.color === botColor) getPseudoMoves(r, c).forEach(m => allMoves.push({ sr: r, sc: c, move: m }));
+    if (board[r][c]?.color === botColor && board[r][c].frozenTurns <= 0) {
+      getPseudoMoves(r, c).forEach(m => allMoves.push({ sr: r, sc: c, move: m }));
+    }
   }
-  if (allMoves.length === 0) return handleGameOver(true, 'Bot has no legal moves!');
+  if (allMoves.length === 0) {
+    logMsg(`🤖 <strong>${BOTS[currentBot].name}</strong> had no available moves and passed the turn!`);
+    return endTurn();
+  }
 
   const safeMoves = allMoves.filter(item => {
     const target = board[item.move.r][item.move.c];
@@ -932,12 +1113,25 @@ function triggerBoxAbility(id) {
     activeMines = snap.activeMines || [];
     confusionTurns = snap.confusionTurns || 0;
     confusionMap = snap.confusionMap || {};
+    extraTurnsLeft = snap.extraTurnsLeft || 0;
     fallenAllies = snap.fallenAllies || { w: [], b: [] };
     playerBoxUses.undo--;
     selected = null;
     validMoves = [];
     arrows = [];
     logMsg(`⏪ <strong>Undo!</strong> Time rewound.`);
+    return renderAll();
+  }
+  if (id === 'lobotomy') {
+    playerBoxUses.lobotomy--;
+    triggerLobotomy(playerColor);
+    selected = null;
+    validMoves = [];
+    return renderAll();
+  }
+  if (id === 'did_you_see_that') {
+    playerBoxUses.did_you_see_that--;
+    triggerDidYouSeeThat(playerColor);
     return renderAll();
   }
   if (id === 'tsar') {
@@ -976,11 +1170,18 @@ function triggerBoxAbility(id) {
     return renderAll();
   }
   if (id === 'summon') {
-    return openPiecePicker('Summon Piece (Excl. Pawn)', ['Q', 'R', 'B', 'N', 'PONY', 'TSAR', 'GUARD', 'AMAZON'], chosen => {
-      targetMode = { type: 'summon', pieceType: chosen };
-      logMsg(`🌀 Tap an empty square on your 5 rows.`);
-      renderAll();
-    });
+    const summonPool = turnNum >= 3
+      ? ['Q', 'R', 'B', 'N', 'PONY', 'TSAR', 'GUARD', 'AMAZON']
+      : ['Q', 'R', 'B', 'N', 'PONY', 'TSAR', 'GUARD'];
+    return openPiecePicker(
+      turnNum >= 3 ? 'Summon Piece (Excl. Pawn)' : 'Summon Piece (Amazon unlocks T3)',
+      summonPool,
+      chosen => {
+        targetMode = { type: 'summon', pieceType: chosen };
+        logMsg(`🌀 Tap an empty square on your 5 rows.`);
+        renderAll();
+      }
+    );
   }
   if (id === 'bomberman') { targetMode = { type: 'bomberman' }; logMsg(`💣 Tap any enemy piece to plant a bomb!`); renderAll(); }
   if (id === 'mystery_box') { targetMode = { type: 'mystery_box' }; logMsg(`🎁 Tap one of your non-Royal pieces!`); renderAll(); }
@@ -990,12 +1191,15 @@ function triggerPieceEnchant(eid) {
   if (!selected || turn !== playerColor || gameOverFlag) return;
   const { r, c } = selected;
   const p = board[r][c];
-  if (!p || (p.charges[eid] || 0) <= 0) return;
+  if (!p || p.frozenTurns > 0 || (p.charges[eid] || 0) <= 0) return;
 
   if (eid.startsWith('swap_')) { targetMode = { type: 'swap', eid, sr: r, sc: c }; logMsg(`🔄 Tap a highlighted piece to Swap!`); }
   else if (eid === 'check_em') { targetMode = { type: 'check_em', eid, sr: r, sc: c }; logMsg(`🦘 Tap an empty square 2 tiles over an enemy!`); }
   else if (eid === 'en_pass_salt') { targetMode = { type: 'en_pass_salt', eid, sr: r, sc: c }; logMsg(`🧂 Tap an adjacent enemy piece!`); }
-  else if (eid === 'mitosis') {
+  else if (eid === 'pawncast') {
+    p.charges[eid]--;
+    triggerPawnCast(r, c, playerColor);
+  } else if (eid === 'mitosis') {
     const spot = [[0, -1], [0, 1]].map(([dr, dc]) => ({ r: r + dr, c: c + dc })).find(s => inBounds(s.r, s.c) && !board[s.r][s.c]);
     if (!spot) return logMsg(`⚠️ Need an empty square to the left or right for Mitosis!`);
     p.charges[eid]--;
@@ -1016,6 +1220,20 @@ function triggerPieceEnchant(eid) {
     selected = null;
     validMoves = [];
     return endTurn();
+  } else if (eid === 'main_character') {
+    p.charges[eid]--;
+    p.mainCharacter = true;
+    p.shield = true;
+    const earlyRow = playerColor === 'w' ? 2 : 5;
+    if (playerColor === 'w' ? r <= earlyRow : r >= earlyRow) {
+      const promotedQ = makePiece('Q', playerColor, 'Q');
+      promotedQ.shield = true;
+      board[r][c] = promotedQ;
+      validMoves = getPseudoMoves(r, c);
+      logMsg(`👑 <strong>MAIN CHARACTER SYNDROME!</strong> Instant early Queen promotion + 2nd-life shield!`);
+    } else {
+      logMsg(`👑 <strong>Main Character Syndrome!</strong> Gained 2nd-life shield & promotes 2 rows early!`);
+    }
   } else if (eid === 'pon_session') { p.charges[eid]--; p.ponTurns = 3; logMsg(`🏇 Rook activated <strong>Pon-session</strong>!`); }
   else if (eid === 'castle_castle') {
     for (let kr = 0; kr < 8; kr++) for (let kc = 0; kc < 8; kc++) {
@@ -1038,7 +1256,13 @@ function triggerPieceEnchant(eid) {
   } else if (eid === 'knight_pos') { p.charges[eid]--; p.knightPosTurns = 3; validMoves = getPseudoMoves(r, c); logMsg(`🐴 <strong>Knight Possession</strong> active!`); }
   else if (eid === 'flamboyant') { p.charges[eid]--; p.flamboyantTurns = 2; validMoves = getPseudoMoves(r, c); logMsg(`💃 <strong>Flamboyant</strong> active!`); }
   else if (eid === 'blessing') { targetMode = { type: 'blessing', eid, sr: r, sc: c }; logMsg(`✨ Tap an ALLY for Shield, or ENEMY (Turn 5+) for 3D Sky Beam!`); }
-  else if (eid === 'gaslight') {
+  else if (eid === 'infinite_void') {
+    p.charges[eid]--;
+    triggerInfiniteVoid(r, c, playerColor);
+    selected = null;
+    validMoves = [];
+    return endTurn();
+  } else if (eid === 'gaslight') {
     p.charges[eid]--;
     p.gaslit = true;
     logMsg(`🎭 <strong>Gaslight!</strong> Queen disguised as a Pawn with a 2nd-life knockback decoy!`);
@@ -1063,6 +1287,12 @@ function triggerPieceEnchant(eid) {
   } else if (eid === 'tidal_wave') {
     p.charges[eid]--;
     triggerTidalWave(r, c, playerColor);
+    selected = null;
+    validMoves = [];
+    return endTurn();
+  } else if (eid === 'aura_walk') {
+    p.charges[eid]--;
+    triggerAuraWalk(r, c, playerColor);
     selected = null;
     validMoves = [];
     return endTurn();
@@ -1298,7 +1528,7 @@ boardWrapEl.addEventListener('pointerup', e => {
 });
 
 /* ========================================================================
-   GACHA SHOP, PITY & INVENTORY MANAGEMENT (WITH SELL DUPLICATES)
+   GACHA SHOP, PITY & INVENTORY MANAGEMENT
    ======================================================================== */
 function adjBoost(type, delta) {
   gachaBoosts[type] = Math.max(0, Math.min(type === 'box' ? 5 : 2, gachaBoosts[type] + delta));
@@ -1358,7 +1588,8 @@ function showGachaPopup(rarity, icon, name, targetText, desc) {
   const modal = document.getElementById('gacha-modal');
   const card = document.getElementById('gacha-card');
   const rObj = RARITIES.find(r => r.name === rarity) || RARITIES[0];
-  card.className = 'gacha-card' + (rarity === 'Ancient' || rarity === 'Legendary' ? ' ancient-shake' : '');
+  const highDropClasses = ['Epic', 'Mythical', 'Legendary', 'Ancient'];
+  card.className = 'gacha-card' + (highDropClasses.includes(rarity) ? ` drop-${rarity}` : '');
   card.style.borderColor = rObj.color;
   card.style.boxShadow = `0 0 35px ${rObj.color}66`;
   const rLabel = document.getElementById('gacha-rarity');
@@ -1465,7 +1696,8 @@ function renderAll() {
   commitSave();
   const wChk = isSideInCheck('w'), bChk = isSideInCheck('b'), curChk = turn === 'w' ? wChk : bChk;
   const confTag = confusionTurns > 0 ? ` • 😵‍💫${confusionTurns}T` : '';
-  document.getElementById('turn-indicator').textContent = `${turn === playerColor ? 'Your Turn' : 'Bot Turn'} (T${turnNum})${confTag}${curChk ? ' • ⚠️ CHECK!' : ''}`;
+  const extraTag = extraTurnsLeft > 0 ? ` • 🦴2X TURN` : '';
+  document.getElementById('turn-indicator').textContent = `${turn === playerColor ? 'Your Turn' : 'Bot Turn'} (T${turnNum})${confTag}${extraTag}${curChk ? ' • ⚠️ CHECK!' : ''}`;
   document.getElementById('target-banner').textContent = targetMode ? `🎯 ${targetMode.type.toUpperCase()}` : '';
 
   const boardEl = document.getElementById('board');
@@ -1515,8 +1747,9 @@ function renderAll() {
 
     const p = board[r][c];
     if (p) {
+      if (p.frozenTurns > 0) sq.classList.add('frozen');
       if (isRoyal(p) && ((p.color === 'w' && wChk) || (p.color === 'b' && bChk))) sq.classList.add('in-check');
-      if (p.shield || p.tsarIronGuard || isProtectedByBodyguard(r, c)) {
+      if (!p.lobotomized && (p.shield || p.tsarIronGuard || isProtectedByBodyguard(r, c))) {
         const ring = document.createElement('div');
         ring.className = 'shield-ring';
         if (p.tsarIronGuard && !p.shield) ring.style.borderColor = '#38bdf8';
@@ -1524,9 +1757,14 @@ function renderAll() {
         sq.appendChild(ring);
       }
       const span = document.createElement('span');
-      span.className = `piece ${p.color === 'w' ? 'white' : 'black'}`;
-      const displayType = (p.gaslit && p.color !== playerColor) ? 'P' : p.type;
-      span.textContent = PIECE_META[displayType][p.color];
+      if (p.lobotomized) {
+        span.className = 'piece lobotomized';
+        span.textContent = '🤡';
+      } else {
+        span.className = `piece ${p.color === 'w' ? 'white' : 'black'}`;
+        const displayType = (p.gaslit && p.color !== playerColor) ? 'P' : p.type;
+        span.textContent = PIECE_META[displayType][p.color];
+      }
       sq.appendChild(span);
     }
     sq.onclick = () => onSquareClick(r, c);
@@ -1553,19 +1791,25 @@ function renderAll() {
   enchHud.innerHTML = '';
   if (selected && board[selected.r][selected.c]?.color === playerColor) {
     const p = board[selected.r][selected.c];
-    const uniqIds = [...new Set(save.equippedEnchants[p.baseType] || [])];
-    if (!uniqIds.length) enchHud.innerHTML = `<div style="font-size:0.72rem; color:var(--muted);">No enchants on ${PIECE_META[p.baseType].name}.</div>`;
-    uniqIds.forEach(eid => {
-      const def = ENCHANT_CATALOG.find(e => e.id === eid);
-      const charges = p.charges[eid] || 0;
-      const isDupCapped = eid === 'duplicate' && duplicatesUsedThisTurn >= 2;
-      const btn = document.createElement('button');
-      btn.className = `abil-btn r-${def.rarity}`;
-      btn.disabled = turn !== playerColor || def.passive || charges <= 0 || isDupCapped || gameOverFlag;
-      btn.innerHTML = `<span>${def.name}</span><span>${def.passive ? 'PASSIVE' : isDupCapped ? '2/2 TURN' : charges + 'x'}</span>`;
-      btn.onclick = () => triggerPieceEnchant(eid);
-      enchHud.appendChild(btn);
-    });
+    if (p.lobotomized) {
+      enchHud.innerHTML = `<div style="font-size:0.72rem; color:#f43f5e;">🤡 Lobotomized! Move this piece to reveal its identity & enchants.</div>`;
+    } else if (p.frozenTurns > 0) {
+      enchHud.innerHTML = `<div style="font-size:0.72rem; color:#38bdf8;">🎙️ Stunned by PawnCast for this turn!</div>`;
+    } else {
+      const uniqIds = [...new Set(save.equippedEnchants[p.baseType] || [])];
+      if (!uniqIds.length) enchHud.innerHTML = `<div style="font-size:0.72rem; color:var(--muted);">No enchants on ${PIECE_META[p.baseType].name}.</div>`;
+      uniqIds.forEach(eid => {
+        const def = ENCHANT_CATALOG.find(e => e.id === eid);
+        const charges = p.charges[eid] || 0;
+        const isDupCapped = eid === 'duplicate' && duplicatesUsedThisTurn >= 2;
+        const btn = document.createElement('button');
+        btn.className = `abil-btn r-${def.rarity}`;
+        btn.disabled = turn !== playerColor || def.passive || charges <= 0 || isDupCapped || gameOverFlag;
+        btn.innerHTML = `<span>${def.name}</span><span>${def.passive ? 'PASSIVE' : isDupCapped ? '2/2 TURN' : charges + 'x'}</span>`;
+        btn.onclick = () => triggerPieceEnchant(eid);
+        enchHud.appendChild(btn);
+      });
+    }
   } else {
     enchHud.innerHTML = `<div style="font-size:0.72rem; color:var(--muted);">Tap one of your pieces.</div>`;
   }
@@ -1579,8 +1823,14 @@ function onSquareClick(r, c) {
   if (selected && mv) return executeMove(selected.r, selected.c, mv);
   const p = board[r][c];
   if (p?.color === playerColor) {
-    selected = { r, c };
-    validMoves = getPseudoMoves(r, c);
+    if (p.frozenTurns > 0) {
+      logMsg(`🎙️ That piece is frozen listening to PawnCast this turn!`);
+      selected = { r, c };
+      validMoves = [];
+    } else {
+      selected = { r, c };
+      validMoves = getPseudoMoves(r, c);
+    }
   } else {
     selected = null;
     validMoves = [];
