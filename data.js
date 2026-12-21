@@ -1,7 +1,8 @@
+# data.js
+
 /* ========================================================================
    ILLESS — CATALOGS, RARITIES, BOTS & PERSISTENT SAVE STATE (data.js)
    ======================================================================== */
-
 const RARITIES = [
   { name: 'Common',    weight: 42,   color: '#94a3b8' },
   { name: 'Uncommon',  weight: 26,   color: '#4ade80' },
@@ -11,7 +12,6 @@ const RARITIES = [
   { name: 'Legendary', weight: 2.0,  color: '#fbbf24' },
   { name: 'Ancient',   weight: 0.5,  color: '#22d3ee' }
 ];
-
 const PIECE_META = {
   P:      { w: '♙', b: '♟', name: 'Pawn' },
   R:      { w: '♖', b: '♜', name: 'Rook' },
@@ -26,12 +26,12 @@ const PIECE_META = {
   MBOX:   { w: '🎁', b: '🎁', name: 'Mystery Box' },
   SROOK:  { w: '🗿', b: '🗿', name: 'Stone Rook' }
 };
-
 const BOX_CATALOG = {
   tsar:             { id: 'tsar',             name: 'Tsar',                     rarity: 'Common',   uses: 2, icon: '🔩', sell: 50,   desc: 'Toggle King <-> Tsar (2-tile diagonal strikes + 1-hit Iron Plating armor).' },
   summon:           { id: 'summon',           name: 'Summon',                   rarity: 'Uncommon', uses: 1, icon: '🌀', sell: 150,  desc: 'Summon ANY piece (except Pawn; Amazon unlocks T3) on your 5 rows.' },
   bomberman:        { id: 'bomberman',        name: 'Bomberman',                rarity: 'Rare',     uses: 1, icon: '💣', sell: 160,  desc: 'Plant a bomb on an enemy piece. When it captures, it explodes & kills enemies around it!' },
   minefield:        { id: 'minefield',        name: 'Minefield',                rarity: 'Rare',     uses: 1, icon: '💥', sell: 220,  desc: 'Plant 3 invisible landmines on empty squares. Any non-Royal stepping on one triggers a 3x3 blast.' },
+  oh_a_dollar:      { id: 'oh_a_dollar',      name: 'O, a dollar!',             rarity: 'Rare',     uses: 1, icon: '💵', sell: 210,  desc: 'Drop 10 Gelo on an empty square. If the enemy fails to take it within 5 turns, their most valuable piece IMPLODES!' },
   get_out:          { id: 'get_out',          name: 'Get Out Of Mate Free Card',rarity: 'Epic',     uses: 1, icon: '🃏', sell: 500,  desc: 'Passive: When your King/Tsar is captured, teleports to a random empty square!' },
   mystery_box:      { id: 'mystery_box',      name: 'Mystery Box',              rarity: 'Epic',     uses: 1, icon: '🎁', sell: 250,  desc: 'Turn an allied non-Royal into a Mystery Box. When captured, transforms into any piece!' },
   confusion:        { id: 'confusion',        name: 'Confusion',                rarity: 'Epic',     uses: 1, icon: '😵‍💫', sell: 420,  desc: 'Randomizes every non-Royal piece movement rule for 3 turns — great for escaping checkmate!' },
@@ -40,7 +40,6 @@ const BOX_CATALOG = {
   lobotomy:         { id: 'lobotomy',         name: 'Lobotomy',                 rarity: 'Mythical', uses: 1, icon: '🧠', sell: 1200, desc: 'Shuffles all non-Royal pieces between both players & masks them as 🤡 until moved or captured!' },
   did_you_see_that: { id: 'did_you_see_that', name: 'Did you see that?',        rarity: 'Ancient',  uses: 1, icon: '🦴', sell: 5500, desc: 'A skeleton sprints across the screen in 0.15s, leaving the enemy too spooked to move — take 2 turns in a row!' }
 };
-
 const ENCHANT_CATALOG = [
   // PAWN
   { id: 'swap_P',         piece: 'P', name: 'Swap (Pawn)',             rarity: 'Common',    uses: 3, sell: 25,   desc: 'Swap places with any non-Royal piece adjacent to or in this Pawn’s attack squares.' },
@@ -64,7 +63,7 @@ const ENCHANT_CATALOG = [
   { id: 'race_horse',     piece: 'N', name: 'Race Horse',              rarity: 'Rare',      uses: 3, sell: 300,  desc: 'Make two normal Knight L-jumps in a single turn (Turn 3+).' },
   { id: 'stomp',          piece: 'N', name: 'Stomp',                   rarity: 'Epic',      uses: 4, sell: 250,  desc: 'After landing, throws all pieces in a 3x3 radius back 1 square.' },
   { id: 'genghis',        piece: 'N', name: 'Genghis K. Night',        rarity: 'Mythical',  uses: 2, sell: 850,  desc: 'Spawns up to 3 allied Knights horizontally (or vertically if blocked).' },
-  { id: 'sandevistan',    piece: 'N', name: 'Sandevistan',             rarity: 'Legendary', uses: 3, sell: 6000, desc: 'King+1 movement (up to 9 steps or 2 captures) with neon trails. 3 uses on 1 Knight = fatal.' },
+  { id: 'sandevistan',    piece: 'N', name: 'Sandevistan',             rarity: 'Legendary', uses: 3, sell: 6000, desc: 'King+1 movement (up to 9 steps or 2 captures, cannot kill Royals) with neon afterimages. 3 uses = Chaffia-style cyberpsychosis!' },
   { id: 'amazon_enc',     piece: 'N', name: 'The Amazon',              rarity: 'Ancient',   uses: 1, sell: 6500, desc: 'Transforms Knight permanently into The Amazon (Queen + Knight + jumps over pieces).' },
 
   // BISHOP
@@ -78,22 +77,22 @@ const ENCHANT_CATALOG = [
   // QUEEN
   { id: 'gaslight',       piece: 'Q', name: 'Gaslight',                rarity: 'Uncommon',  uses: 2, sell: 380,  desc: 'Disguise Queen as a Pawn; grants a 2nd-life decoy that deflects the first attack & knocks the attacker back.' },
   { id: 'swap_Q',         piece: 'Q', name: 'Swap (Queen)',            rarity: 'Rare',      uses: 3, sell: 100,  desc: 'Swap places with any non-Royal piece adjacent to or along this Queen’s attack rays.' },
+  { id: 'rugpull',        piece: 'Q', name: 'Rugpull',                 rarity: 'Epic',      uses: 2, sell: 150,  desc: 'Wipes out every non-Royal in a 3x3 radius and disappears in a cloud of smoke, reappearing next to your Royal!' },
   { id: 'yandere',        piece: 'Q', name: 'Yandere',                 rarity: 'Mythical',  uses: 1, sell: 1100, desc: 'While your Royal is in CHECK, Queen teleports onto the attacking non-Royal piece and destroys it.' },
   { id: 'chaffia',        piece: 'Q', name: 'Chaffia',                 rarity: 'Legendary', uses: 1, sell: 600,  desc: '8:35 PM: Split personality rampage! Slaughters EVERYTHING (even your own King) along a random ray.' },
 
   // KING
   { id: 'bodyguard',      piece: 'K', name: 'Bodyguard Protocol',      rarity: 'Common',    uses: 0, sell: 140,  passive: true, desc: 'Passive: Allied Pawns directly touching your King/Tsar cannot be captured or blasted.' },
   { id: 'swap_K',         piece: 'K', name: 'Swap (King)',             rarity: 'Rare',      uses: 3, sell: 10,   desc: 'Swap places with any adjacent non-Royal piece.' },
+  { id: 'anderiu_teyet',  piece: 'K', name: 'Anderiu Teyet',           rarity: 'Epic',      uses: 1, sell: 420,  desc: 'Larps so hard he unleashes a GREEN STINKY AURA, instantly killing every enemy non-Royal around him!' },
   { id: 'tidal_wave',     piece: 'K', name: 'Domain Expansion: Tidal Wave', rarity: 'Legendary', uses: 1, sell: 1400, desc: 'Plunges the arena into darkness and unleashes a massive circular tsunami: kills enemies <= 2 pts and blasts all others back!' },
   { id: 'aura_walk',      piece: 'K', name: '+10,000 Aura Walk',       rarity: 'Ancient',   uses: 1, sell: 6200, desc: 'Dramatic vignette: King marches up to 3 tiles forward, intimidating all adjacent non-Royal enemies into self-destructing!' }
 ];
-
 const BOTS = {
   easer:  { name: 'Easer',  elo: 190,  minGelo: 5,   maxGelo: 50,  maxRarityIdx: 1, abilChance: 0.30 },
   norem:  { name: 'Norem',  elo: 450,  minGelo: 100, maxGelo: 250, maxRarityIdx: 3, abilChance: 0.55 },
   harrid: { name: 'Harrid', elo: 1000, minGelo: 350, maxGelo: 500, maxRarityIdx: 6, abilChance: 0.82 }
 };
-
 const DEFAULT_SAVE = {
   elo: 200,
   gelo: 250,
@@ -107,17 +106,10 @@ const DEFAULT_SAVE = {
   ownedEnchants: {},
   equippedEnchants: { P: [], R: [], N: [], B: [], Q: [], K: [] }
 };
-
-let save = JSON.parse(localStorage.getItem('illess_save_v5') || 'null') || structuredClone(DEFAULT_SAVE);
-if (typeof save.elo !== 'number') save.elo = 200;
-if (typeof save.uiMode !== 'string') save.uiMode = 'auto';
-if (typeof save.pityBox !== 'number') save.pityBox = 0;
-if (typeof save.pityEnchant !== 'number') save.pityEnchant = 0;
-
+let save = JSON.parse(localStorage.getItem('illess_save_v5') || 'null') || structuredClone(DEFAULT_SAVE);if (typeof save.elo !== 'number') save.elo = 200;if (typeof save.uiMode !== 'string') save.uiMode = 'auto';if (typeof save.pityBox !== 'number') save.pityBox = 0;if (typeof save.pityEnchant !== 'number') save.pityEnchant = 0;
 function detectIsMobileDevice() {
   return window.innerWidth <= 820 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 1024);
 }
-
 function applyUiMode() {
   const mode = save.uiMode || 'auto';
   const useMobile = mode === 'mobile' || (mode === 'auto' && detectIsMobileDevice());
@@ -126,7 +118,6 @@ function applyUiMode() {
   const btn = document.getElementById('ui-mode-btn');
   if (btn) btn.textContent = mode === 'auto' ? '🖥️ UI: Auto' : mode === 'mobile' ? '📱 UI: Mobile' : '🖥️ UI: PC';
 }
-
 function cycleUiMode() {
   save.uiMode = save.uiMode === 'auto' ? 'mobile' : save.uiMode === 'mobile' ? 'pc' : 'auto';
   applyUiMode();
@@ -136,21 +127,18 @@ function cycleUiMode() {
 window.addEventListener('resize', () => {
   if (save.uiMode === 'auto') applyUiMode();
 });
-
 function switchMobileHudTab(pane) {
   ['abils', 'bots', 'feed'].forEach(k => {
     document.getElementById(`mhud-btn-${k}`).classList.toggle('active-tab', k === pane);
     document.getElementById(`mpane-${k}`).classList.toggle('m-active', k === pane);
   });
 }
-
 function switchMobileSubCard(group, cardKey) {
   ['box', 'ench'].forEach(k => {
     document.getElementById(`m${group}-tab-${k}`).classList.toggle('active-tab', k === cardKey);
     document.getElementById(`${group}-card-${k}`).classList.toggle('m-card-active', k === cardKey);
   });
 }
-
 function commitSave() {
   localStorage.setItem('illess_save_v5', JSON.stringify(save));
   document.getElementById('elo-count').textContent = save.elo;
@@ -164,3 +152,5 @@ function commitSave() {
     ? `✨ <strong>ENCHANT PITY READY!</strong> Next roll guarantees Rare+ & prioritizes unowned!`
     : `🛡️ Enchant Pity: <strong>${save.pityEnchant}/3</strong> Commons`;
 }
+
+
