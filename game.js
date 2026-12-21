@@ -1,58 +1,25 @@
+# game.js
+
 /* ========================================================================
    ILLESS — CORE ENGINE, BOT AI, ARROWS, GACHA & RENDERING (game.js)
    ======================================================================== */
-
-let currentBot = 'easer';
-let playerColor = 'w';
-let botColor = 'b';
-let board = [];
-let turn = 'w';
-let turnNum = 1;
-let duplicatesUsedThisTurn = 0;
-
-let selected = null;
-let validMoves = [];
-let targetMode = null;
-let historyStack = [];
-
-let playerBoxUses = {};
-let botBoxUses = {};
-let botEnchants = { P: [], R: [], N: [], B: [], Q: [], K: [] };
-
-let activeMines = []; // { r, c, ownerColor }
-let confusionTurns = 0;
-let confusionMap = {};
-let extraTurnsLeft = 0;
-let fallenAllies = { w: [], b: [] };
-
-let invSelectedPiece = 'N';
-let gachaBoosts = { box: 0, enchant: 0 };
-let gameOverFlag = false;
-
-let arrows = [];
-let arrowDrawMode = false;
-let arrowDragStart = null;
-
-const isRoyal = p => p && (p.type === 'K' || p.type === 'TSAR');
-const inBounds = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
-const KNIGHT_DELTAS = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
-const ORTHO_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const DIAG_DIRS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-const ALL_DIRS = [...ORTHO_DIRS, ...DIAG_DIRS];
-const PIECE_VALS = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 1000, PONY: 5, TSAR: 1000, GUARD: 6, AMAZON: 12, MBOX: 4, WAVE: 0, SROOK: 5 };
-
+let currentBot = 'easer';let playerColor = 'w';let botColor = 'b';let board = [];let turn = 'w';let turnNum = 1;let duplicatesUsedThisTurn = 0;
+let selected = null;let validMoves = [];let targetMode = null;let historyStack = [];
+let playerBoxUses = {};let botBoxUses = {};let botEnchants = { P: [], R: [], N: [], B: [], Q: [], K: [] };
+let activeMines = []; // { r, c, ownerColor }let activeDollars = []; // { r, c, ownerColor, turnsLeft }let confusionTurns = 0;let confusionMap = {};let extraTurnsLeft = 0;let fallenAllies = { w: [], b: [] };
+let invSelectedPiece = 'N';let gachaBoosts = { box: 0, enchant: 0 };let gameOverFlag = false;
+let arrows = [];let arrowDrawMode = false;let arrowDragStart = null;
+const isRoyal = p => p && (p.type === 'K' || p.type === 'TSAR');const inBounds = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;const KNIGHT_DELTAS = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];const ORTHO_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];const DIAG_DIRS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];const ALL_DIRS = [...ORTHO_DIRS, ...DIAG_DIRS];const PIECE_VALS = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 1000, PONY: 5, TSAR: 1000, GUARD: 6, AMAZON: 12, MBOX: 4, WAVE: 0, SROOK: 5 };
 function logMsg(msg) {
   const box = document.getElementById('match-log');
   const div = document.createElement('div');
   div.innerHTML = msg;
   box.prepend(div);
 }
-
 function recordFallen(p) {
   if (!p || isRoyal(p) || p.type === 'MBOX' || p.type === 'SROOK') return;
   fallenAllies[p.color].push({ type: p.type, baseType: p.baseType });
 }
-
 function isProtectedByBodyguard(r, c, bState = board) {
   const p = bState[r][c];
   if (!p || p.type !== 'P') return false;
@@ -65,14 +32,12 @@ function isProtectedByBodyguard(r, c, bState = board) {
   }
   return false;
 }
-
 function rollConfusionMap() {
   const pool = ['P', 'R', 'N', 'B', 'Q', 'PONY', 'GUARD'];
   ['P', 'R', 'N', 'B', 'Q', 'PONY', 'GUARD', 'AMAZON'].forEach(k => {
     confusionMap[k] = pool[Math.floor(Math.random() * pool.length)];
   });
 }
-
 function makePiece(type, color, baseType = null) {
   const bType = baseType || type;
   const enchList = color === playerColor ? (save.equippedEnchants[bType] || []) : (botEnchants[bType] || []);
@@ -104,7 +69,6 @@ function makePiece(type, color, baseType = null) {
     summonCapsLeft: null
   };
 }
-
 function generateBotLoadout() {
   const cfg = BOTS[currentBot];
   botEnchants = { P: [], R: [], N: [], B: [], Q: [], K: [] };
@@ -124,14 +88,12 @@ function generateBotLoadout() {
   document.getElementById('bot-loadout-info').textContent =
     `Bot (${cfg.elo} Elo): Box [${bPick ? bPick.name : 'None'}] | Enchants [${chosen.join(', ') || 'None'}]`;
 }
-
 function togglePlayerColor() {
   playerColor = playerColor === 'w' ? 'b' : 'w';
   botColor = playerColor === 'w' ? 'b' : 'w';
   document.getElementById('side-toggle-btn').textContent = playerColor === 'w' ? '⚪ White' : '⚫ Black';
   startNewGame();
 }
-
 function startNewGame() {
   generateBotLoadout();
   board = Array.from({ length: 8 }, () => Array(8).fill(null));
@@ -146,6 +108,7 @@ function startNewGame() {
   turnNum = 1;
   duplicatesUsedThisTurn = 0;
   activeMines = [];
+  activeDollars = [];
   confusionTurns = 0;
   confusionMap = {};
   extraTurnsLeft = 0;
@@ -167,28 +130,27 @@ function startNewGame() {
   renderAll();
   if (turn === botColor) setTimeout(runBotTurn, 420);
 }
-
 /* ========================================================================
    MOVEMENT & CHECK DETECTION
-   ======================================================================== */
-function getPseudoMoves(r, c, bState = board) {
+   ======================================================================== */function getPseudoMoves(r, c, bState = board) {
   const p = bState[r][c];
   if (!p || p.frozenTurns > 0) return [];
   const moves = [];
   const enemy = p.color === 'w' ? 'b' : 'w';
 
-  const canCaptureTarget = (nr, nc) => {
+  const canCaptureTarget = (nr, nc, allowRoyal = true) => {
     const occ = bState[nr][nc];
     if (!occ || occ.color !== enemy) return false;
+    if (!allowRoyal && isRoyal(occ)) return false;
     if (isProtectedByBodyguard(nr, nc, bState)) return false;
     return true;
   };
 
-  const addStep = (nr, nc, canCap = true) => {
+  const addStep = (nr, nc, canCap = true, allowRoyal = true) => {
     if (!inBounds(nr, nc)) return false;
     const t = bState[nr][nc];
     if (!t) { moves.push({ r: nr, c: nc, cap: false }); return true; }
-    if (canCap && canCaptureTarget(nr, nc)) moves.push({ r: nr, c: nc, cap: true });
+    if (canCap && canCaptureTarget(nr, nc, allowRoyal)) moves.push({ r: nr, c: nc, cap: true });
     return false;
   };
   const addSlide = (dirs, maxD = 7) => dirs.forEach(([dr, dc]) => {
@@ -198,7 +160,8 @@ function getPseudoMoves(r, c, bState = board) {
 
   if (p.raceHorseActive) { addKnight(); return moves; }
   if (p.sandiSteps > 0) {
-    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (dr || dc) addStep(r + dr, c + dc);
+    // King+1 movement, strictly unable to capture Royals
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (dr || dc) addStep(r + dr, c + dc, true, false);
     return moves;
   }
 
@@ -278,7 +241,6 @@ function getPseudoMoves(r, c, bState = board) {
   if (p.knightPosTurns > 0) addKnight();
   return moves;
 }
-
 function isSideInCheck(color, bState = board) {
   let rp = null;
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
@@ -295,7 +257,6 @@ function isSideInCheck(color, bState = board) {
   }
   return false;
 }
-
 function canSwapWithTarget(sr, sc, tr, tc) {
   if (sr === tr && sc === tc) return false;
   const target = board[tr][tc];
@@ -322,13 +283,10 @@ function canSwapWithTarget(sr, sc, tr, tc) {
   if (t === 'PONY') return checkRay([[0, 1], [0, -1]], 7) || checkRay([[src.color === 'w' ? -1 : 1, 0]], 3);
   return false;
 }
-
 const isValidSummonSquare = (r, c, color) => !board[r][c] && !(color === 'w' && r <= 2) && !(color === 'b' && r >= 5);
-
 /* ========================================================================
-   MOVE EXECUTION, MINES & TURN CYCLE
-   ======================================================================== */
-function checkMineDetonation(r, c) {
+   MOVE EXECUTION, MINES, DOLLARS & TURN CYCLE
+   ======================================================================== */function checkMineDetonation(r, c) {
   const mineIdx = activeMines.findIndex(m => m.r === r && m.c === c);
   if (mineIdx === -1) return false;
   activeMines.splice(mineIdx, 1);
@@ -342,10 +300,24 @@ function checkMineDetonation(r, c) {
   }
   return true;
 }
-
+function checkDollarPickup(r, c, moverColor) {
+  const idx = activeDollars.findIndex(d => d.r === r && d.c === c);
+  if (idx === -1) return;
+  const dol = activeDollars[idx];
+  if (dol.ownerColor !== moverColor) {
+    activeDollars.splice(idx, 1);
+    if (moverColor === playerColor) {
+      save.gelo += 10;
+      commitSave();
+      logMsg(`💵 You scooped up the <strong>10 Gelo</strong> bait (+10 Gelo)!`);
+    } else {
+      logMsg(`💵 <strong>${BOTS[currentBot].name}</strong> picked up the 10 Gelo bait!`);
+    }
+  }
+}
 function executeMove(sr, sc, move) {
   if (gameOverFlag) return;
-  historyStack.push(JSON.stringify({ board, turn, turnNum, playerBoxUses, botBoxUses, duplicatesUsedThisTurn, activeMines, confusionTurns, confusionMap, extraTurnsLeft, fallenAllies }));
+  historyStack.push(JSON.stringify({ board, turn, turnNum, playerBoxUses, botBoxUses, duplicatesUsedThisTurn, activeMines, activeDollars, confusionTurns, confusionMap, extraTurnsLeft, fallenAllies }));
   if (historyStack.length > 10) historyStack.shift();
   arrows = [];
   const p = board[sr][sc];
@@ -448,6 +420,7 @@ function executeMove(sr, sc, move) {
   board[move.r][move.c] = p;
   board[sr][sc] = null;
 
+  checkDollarPickup(move.r, move.c, p.color);
   if (checkMineDetonation(move.r, move.c)) return endTurn();
 
   const promoRow = p.mainCharacter ? (p.color === 'w' ? 2 : 5) : (p.color === 'w' ? 0 : 7);
@@ -501,7 +474,6 @@ function executeMove(sr, sc, move) {
   }
   endTurn();
 }
-
 function endTurn() {
   if (gameOverFlag) return;
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
@@ -513,6 +485,35 @@ function endTurn() {
       if (p.frozenTurns > 0) p.frozenTurns--;
     }
   }
+
+  // Tick active "O, a dollar!" baits placed by the player whose turn just ended
+  for (let i = activeDollars.length - 1; i >= 0; i--) {
+    const dol = activeDollars[i];
+    if (dol.ownerColor === turn) {
+      dol.turnsLeft--;
+      if (dol.turnsLeft <= 0) {
+        activeDollars.splice(i, 1);
+        const targetSide = dol.ownerColor === 'w' ? 'b' : 'w';
+        const candidates = [];
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+          const vp = board[r][c];
+          if (vp?.color === targetSide && !isRoyal(vp) && !isProtectedByBodyguard(r, c)) {
+            candidates.push({ r, c, vp, val: PIECE_VALS[vp.type] || 1 });
+          }
+        }
+        if (candidates.length) {
+          candidates.sort((a, b) => b.val - a.val);
+          const victim = candidates[0];
+          recordFallen(victim.vp);
+          board[victim.r][victim.c] = null;
+          logMsg(`💵💥 <strong>O, A DOLLAR!</strong> Ignored for 5 turns — ${targetSide === playerColor ? 'Your' : "Bot's"} most valuable piece (<strong>${PIECE_META[victim.vp.type].name}</strong>) IMPLODED!`);
+        } else {
+          logMsg(`💵 10 Gelo bait expired (no non-Royal enemy pieces left to implode).`);
+        }
+      }
+    }
+  }
+
   if (confusionTurns > 0) {
     confusionTurns--;
     if (confusionTurns > 0) rollConfusionMap();
@@ -539,10 +540,107 @@ function endTurn() {
   renderAll();
   if (turn === botColor) setTimeout(runBotTurn, 380);
 }
-
 /* ========================================================================
-   V1.3 LOBOTOMISED & V1.2 AURA VFX & SPECIAL ABILITIES
-   ======================================================================== */
+   V1.4 TUFF UPDATE, V1.3 LOBOTOMISED & V1.2 AURA VFX & SPECIAL ABILITIES
+   ======================================================================== */function triggerSandevistanCyberpsychosis(sr, sc, ownerColor) {
+  const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
+  const knightPiece = board[sr][sc];
+  logMsg(`💀⚡ <strong>CYBERPSYCHOSIS OVERLOAD!</strong> ${who} Knight went full Chaffia mode, shooting Sandevistan trails everywhere (sparing allies)!`);
+
+  let cr = sr, cc = sc;
+  const bursts = 4 + Math.floor(Math.random() * 4);
+  for (let b = 0; b < bursts; b++) {
+    const [dr, dc] = ALL_DIRS[Math.floor(Math.random() * ALL_DIRS.length)];
+    const steps = 1 + Math.floor(Math.random() * 3);
+    for (let s = 0; s < steps; s++) {
+      const nr = cr + dr, nc = cc + dc;
+      if (!inBounds(nr, nc)) break;
+      const occ = board[nr][nc];
+      // Do not kill allies or Royals during cyberpsychosis rampage
+      if (occ && (occ.color === ownerColor || isRoyal(occ) || isProtectedByBodyguard(nr, nc))) break;
+      spawnSandevistanGhost(cr, cc, knightPiece);
+      if (occ) {
+        logMsg(`⚡ Cyberpsycho trail shredded ${PIECE_META[occ.type].name}!`);
+        recordFallen(occ);
+      }
+      board[nr][nc] = knightPiece;
+      board[cr][cc] = null;
+      cr = nr;
+      cc = nc;
+    }
+  }
+  // Final afterimage burst before the Knight burns out
+  ALL_DIRS.forEach(([dr, dc]) => {
+    if (inBounds(cr + dr, cc + dc)) spawnSandevistanGhost(cr + dr, cc + dc, knightPiece);
+  });
+  recordFallen(knightPiece);
+  board[cr][cc] = null;
+  logMsg(`💀 The cyberpsycho Knight finally burned out in a shower of neon afterimages!`);
+}
+function triggerRugpull(qr, qc, ownerColor) {
+  const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
+  const queen = board[qr][qc];
+
+  const smoke = document.createElement('div');
+  smoke.className = 'rugpull-smoke';
+  const vCol = playerColor === 'w' ? qc : 7 - qc;
+  const vRow = playerColor === 'w' ? qr : 7 - qr;
+  smoke.style.left = `${(vCol + 0.5) * 12.5}%`;
+  smoke.style.top = `${(vRow + 0.5) * 12.5}%`;
+  document.getElementById('board-wrap').appendChild(smoke);
+  setTimeout(() => smoke.remove(), 1000);
+
+  let wiped = 0;
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!dr && !dc) continue;
+    const nr = qr + dr, nc = qc + dc;
+    const vic = inBounds(nr, nc) ? board[nr][nc] : null;
+    if (vic && !isRoyal(vic) && !isProtectedByBodyguard(nr, nc)) {
+      recordFallen(vic);
+      board[nr][nc] = null;
+      wiped++;
+    }
+  }
+
+  // Disappear in smoke and reappear near own Royal
+  let rp = null;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    if (board[r][c]?.color === ownerColor && isRoyal(board[r][c])) rp = { r, c };
+  }
+  if (rp) {
+    const safeSpots = ALL_DIRS.map(([dr, dc]) => ({ r: rp.r + dr, c: rp.c + dc })).filter(s => inBounds(s.r, s.c) && !board[s.r][s.c]);
+    if (safeSpots.length) {
+      const dest = safeSpots[Math.floor(Math.random() * safeSpots.length)];
+      board[dest.r][dest.c] = queen;
+      board[qr][qc] = null;
+    }
+  }
+  logMsg(`💨📉 <strong>RUGPULL!</strong> ${who} Queen wiped out <strong>${wiped}</strong> pieces in a 3x3 radius and vanished in smoke next to the Royal!`);
+}
+function triggerAnderiuTeyet(kr, kc, ownerColor) {
+  const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
+  const aura = document.createElement('div');
+  aura.className = 'stinky-aura';
+  const vCol = playerColor === 'w' ? kc : 7 - kc;
+  const vRow = playerColor === 'w' ? kr : 7 - kr;
+  aura.style.left = `${(vCol + 0.5) * 12.5}%`;
+  aura.style.top = `${(vRow + 0.5) * 12.5}%`;
+  document.getElementById('board-wrap').appendChild(aura);
+  setTimeout(() => aura.remove(), 1200);
+
+  let stunk = 0;
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!dr && !dc) continue;
+    const nr = kr + dr, nc = kc + dc;
+    const vic = inBounds(nr, nc) ? board[nr][nc] : null;
+    if (vic && vic.color !== ownerColor && !isRoyal(vic) && !isProtectedByBodyguard(nr, nc)) {
+      recordFallen(vic);
+      board[nr][nc] = null;
+      stunk++;
+    }
+  }
+  logMsg(`🤢🟢 <strong>ANDERIU TEYET!</strong> ${who} King larped so hard he created a <strong>GREEN STINKY AURA</strong>, instantly killing <strong>${stunk}</strong> surrounding enemies!`);
+}
 function triggerLobotomy(ownerColor) {
   const who = ownerColor === playerColor ? 'You' : `<strong>${BOTS[currentBot].name}</strong>`;
   const slots = [];
@@ -566,7 +664,6 @@ function triggerLobotomy(ownerColor) {
   });
   logMsg(`🧠 <strong>LOBOTOMY!</strong> ${who} shuffled <strong>${pieces.length}</strong> pieces between both players — every non-Royal is now a mystery 🤡 until moved!`);
 }
-
 function triggerDidYouSeeThat(ownerColor) {
   const who = ownerColor === playerColor ? 'You' : `<strong>${BOTS[currentBot].name}</strong>`;
   const skel = document.createElement('div');
@@ -578,7 +675,6 @@ function triggerDidYouSeeThat(ownerColor) {
   extraTurnsLeft = 1;
   logMsg(`🦴 <strong>DID YOU SEE THAT?!</strong> A skeleton sprinted across the screen in 0.15s — enemy is bamboozled! ${who} get <strong>2 turns in a row</strong>!`);
 }
-
 function triggerPawnCast(pr, pc, ownerColor) {
   const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
   let stunned = 0;
@@ -592,7 +688,6 @@ function triggerPawnCast(pr, pc, ownerColor) {
   }
   logMsg(`🎙️ <strong>PAWNCAST!</strong> ${who} Pawn started a 3-hour podcast — <strong>${stunned}</strong> surrounding pieces are frozen in brainrot for 1 turn!`);
 }
-
 function triggerAuraWalk(kr, kc, ownerColor) {
   const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
   const royal = board[kr][kc];
@@ -628,7 +723,6 @@ function triggerAuraWalk(kr, kc, ownerColor) {
   }
   logMsg(`🕶️ <strong>+10,000 AURA WALK!</strong> ${who} Royal marched forward unbothered — <strong>${intimidated}</strong> enemies self-destructed from pure intimidation!`);
 }
-
 function triggerInfiniteVoid(br, bc, ownerColor) {
   const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
   const wrap = document.getElementById('board-wrap');
@@ -655,7 +749,6 @@ function triggerInfiniteVoid(br, bc, ownerColor) {
   });
   logMsg(`🤞 <strong>DOMAIN EXPANSION: INFINITE VOID!</strong> ${who} Bishop erased <strong>${erased}</strong> enemy pieces across its diagonals!`);
 }
-
 function launchBerlinWall(rr, rc, ownerColor, onComplete) {
   const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
   logMsg(`🗿 <strong>BERLIN WALL!</strong> ${who} Rook sacrificed itself to launch 2 Stone Rooks forward!`);
@@ -721,7 +814,6 @@ function launchBerlinWall(rr, rc, ownerColor, onComplete) {
     }
   }, 140);
 }
-
 function triggerTidalWave(kr, kc, ownerColor) {
   const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
   logMsg(`🌊 <strong>DOMAIN EXPANSION: TIDAL WAVE!</strong> ${who} Royal plunges the world into darkness and unleashes a massive tsunami!`);
@@ -762,7 +854,6 @@ function triggerTidalWave(kr, kc, ownerColor) {
     }
   }
 }
-
 function runChaffiaRampage(qr, qc, ownerColor) {
   const who = ownerColor === playerColor ? 'Your' : `<strong>${BOTS[currentBot].name}'s</strong>`;
   logMsg(`🗡️ <strong>8:35 PM — THE CHAFFIA ARRIVE!</strong> ${who} Queen goes batshit insane!`);
@@ -791,11 +882,9 @@ function runChaffiaRampage(qr, qc, ownerColor) {
   }
   endTurn();
 }
-
 /* ========================================================================
    ACTIVE BOT ABILITY & ENCHANT AI
-   ======================================================================== */
-function tryBotUseAbilityOrEnchant() {
+   ======================================================================== */function tryBotUseAbilityOrEnchant() {
   const cfg = BOTS[currentBot];
   if (Math.random() > cfg.abilChance) return false;
   const botName = `🤖 <strong>${cfg.name}</strong>`;
@@ -805,6 +894,18 @@ function tryBotUseAbilityOrEnchant() {
     triggerDidYouSeeThat(botColor);
     renderAll();
     return false;
+  }
+  if ((botBoxUses.oh_a_dollar || 0) > 0) {
+    const empties = [];
+    for (let r = 2; r <= 5; r++) for (let c = 0; c < 8; c++) if (!board[r][c] && !activeDollars.some(d => d.r === r && d.c === c)) empties.push({ r, c });
+    if (empties.length) {
+      const sq = empties[Math.floor(Math.random() * empties.length)];
+      botBoxUses.oh_a_dollar--;
+      activeDollars.push({ r: sq.r, c: sq.c, ownerColor: botColor, turnsLeft: 5 });
+      logMsg(`${botName} dropped 💵 <strong>O, a dollar!</strong> (10 Gelo bait — claim it in 5 turns or your best piece implodes!)`);
+      renderAll();
+      return false;
+    }
   }
   if ((botBoxUses.lobotomy || 0) > 0 && turnNum >= 4) {
     botBoxUses.lobotomy--;
@@ -911,7 +1012,29 @@ function tryBotUseAbilityOrEnchant() {
   for (const { r, c, p } of botPieces) {
     for (const [eid, count] of Object.entries(p.charges)) {
       if (count <= 0) continue;
-      if (eid === 'pawncast') {
+      if (eid === 'anderiu_teyet') {
+        let nearEnemy = false;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (inBounds(r + dr, c + dc) && board[r + dr][c + dc]?.color === playerColor && !isRoyal(board[r + dr][c + dc])) nearEnemy = true;
+        }
+        if (nearEnemy) {
+          p.charges[eid]--;
+          triggerAnderiuTeyet(r, c, botColor);
+          endTurn();
+          return true;
+        }
+      } else if (eid === 'rugpull') {
+        let nearEnemy = false;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (inBounds(r + dr, c + dc) && board[r + dr][c + dc]?.color === playerColor && !isRoyal(board[r + dr][c + dc])) nearEnemy = true;
+        }
+        if (nearEnemy) {
+          p.charges[eid]--;
+          triggerRugpull(r, c, botColor);
+          endTurn();
+          return true;
+        }
+      } else if (eid === 'pawncast') {
         p.charges[eid]--;
         triggerPawnCast(r, c, botColor);
         renderAll();
@@ -1061,7 +1184,6 @@ function tryBotUseAbilityOrEnchant() {
   }
   return false;
 }
-
 function runBotTurn() {
   if (turn !== botColor || gameOverFlag) return;
   if (tryBotUseAbilityOrEnchant()) return;
@@ -1089,18 +1211,18 @@ function runBotTurn() {
 
   const pool = safeMoves.length > 0 ? safeMoves : allMoves;
   pool.sort((a, b) => {
-    const va = board[a.move.r][a.move.c] ? PIECE_VALS[board[a.move.r][a.move.c].type] || 2 : 0;
-    const vb = board[b.move.r][b.move.c] ? PIECE_VALS[board[b.move.r][b.move.c].type] || 2 : 0;
+    let va = board[a.move.r][a.move.c] ? PIECE_VALS[board[a.move.r][a.move.c].type] || 2 : 0;
+    let vb = board[b.move.r][b.move.c] ? PIECE_VALS[board[b.move.r][b.move.c].type] || 2 : 0;
+    if (activeDollars.some(d => d.r === a.move.r && d.c === a.move.c && d.ownerColor === playerColor)) va += 4;
+    if (activeDollars.some(d => d.r === b.move.r && d.c === b.move.c && d.ownerColor === playerColor)) vb += 4;
     const noise = currentBot === 'easer' ? 5 : currentBot === 'norem' ? 1.8 : 0.35;
     return vb - va + (Math.random() - 0.5) * noise;
   });
   executeMove(pool[0].sr, pool[0].sc, pool[0].move);
 }
-
 /* ========================================================================
    PLAYER BOX ABILITY & PIECE ENCHANT TRIGGERS
-   ======================================================================== */
-function triggerBoxAbility(id) {
+   ======================================================================== */function triggerBoxAbility(id) {
   if (turn !== playerColor || (playerBoxUses[id] || 0) <= 0 || gameOverFlag) return;
   if (id === 'undo') {
     if (!historyStack.length) return logMsg('Nothing to undo!');
@@ -1111,6 +1233,7 @@ function triggerBoxAbility(id) {
     playerBoxUses = snap.playerBoxUses;
     duplicatesUsedThisTurn = snap.duplicatesUsedThisTurn || 0;
     activeMines = snap.activeMines || [];
+    activeDollars = snap.activeDollars || [];
     confusionTurns = snap.confusionTurns || 0;
     confusionMap = snap.confusionMap || {};
     extraTurnsLeft = snap.extraTurnsLeft || 0;
@@ -1120,6 +1243,11 @@ function triggerBoxAbility(id) {
     validMoves = [];
     arrows = [];
     logMsg(`⏪ <strong>Undo!</strong> Time rewound.`);
+    return renderAll();
+  }
+  if (id === 'oh_a_dollar') {
+    targetMode = { type: 'oh_a_dollar' };
+    logMsg(`💵 Tap any empty square to drop <strong>10 Gelo</strong> bait!`);
     return renderAll();
   }
   if (id === 'lobotomy') {
@@ -1186,7 +1314,6 @@ function triggerBoxAbility(id) {
   if (id === 'bomberman') { targetMode = { type: 'bomberman' }; logMsg(`💣 Tap any enemy piece to plant a bomb!`); renderAll(); }
   if (id === 'mystery_box') { targetMode = { type: 'mystery_box' }; logMsg(`🎁 Tap one of your non-Royal pieces!`); renderAll(); }
 }
-
 function triggerPieceEnchant(eid) {
   if (!selected || turn !== playerColor || gameOverFlag) return;
   const { r, c } = selected;
@@ -1266,6 +1393,12 @@ function triggerPieceEnchant(eid) {
     p.charges[eid]--;
     p.gaslit = true;
     logMsg(`🎭 <strong>Gaslight!</strong> Queen disguised as a Pawn with a 2nd-life knockback decoy!`);
+  } else if (eid === 'rugpull') {
+    p.charges[eid]--;
+    triggerRugpull(r, c, playerColor);
+    selected = null;
+    validMoves = [];
+    return endTurn();
   } else if (eid === 'yandere') {
     if (!isSideInCheck(playerColor)) return logMsg(`🔪 Yandere only triggers while your Royal is in CHECK!`);
     let rp = null;
@@ -1284,6 +1417,12 @@ function triggerPieceEnchant(eid) {
       }
     }
     return logMsg(`⚠️ Could not lock onto a non-Royal attacker!`);
+  } else if (eid === 'anderiu_teyet') {
+    p.charges[eid]--;
+    triggerAnderiuTeyet(r, c, playerColor);
+    selected = null;
+    validMoves = [];
+    return endTurn();
   } else if (eid === 'tidal_wave') {
     p.charges[eid]--;
     triggerTidalWave(r, c, playerColor);
@@ -1326,17 +1465,15 @@ function triggerPieceEnchant(eid) {
     p.charges[eid]--;
     p.sandiUsesOnPiece++;
     if (p.sandiUsesOnPiece >= 3) {
-      recordFallen(p);
-      board[r][c] = null;
+      triggerSandevistanCyberpsychosis(r, c, playerColor);
       selected = null;
       validMoves = [];
-      logMsg(`💀 <strong>CYBERPSYCHOSIS!</strong> Knight died from 3 implants!`);
-      return renderAll();
+      return endTurn();
     }
     p.sandiSteps = 9;
     p.sandiCaps = 0;
     validMoves = getPseudoMoves(r, c);
-    logMsg(`⚡ <strong>SANDEVISTAN ACTIVATED!</strong>`);
+    logMsg(`⚡ <strong>SANDEVISTAN ACTIVATED!</strong> (Cannot take Royals • ${3 - p.sandiUsesOnPiece} implants left before Cyberpsychosis)`);
   } else if (eid === 'amazon_enc') {
     p.charges[eid]--;
     board[r][c] = makePiece('AMAZON', playerColor, 'N');
@@ -1348,10 +1485,17 @@ function triggerPieceEnchant(eid) {
   }
   renderAll();
 }
-
 function handleTargetClick(r, c) {
   const tm = targetMode;
   const target = board[r][c];
+  if (tm.type === 'oh_a_dollar') {
+    if (target || activeDollars.some(d => d.r === r && d.c === c)) return logMsg('⚠️ Tap an empty square without a dollar!');
+    playerBoxUses.oh_a_dollar--;
+    activeDollars.push({ r, c, ownerColor: playerColor, turnsLeft: 5 });
+    logMsg(`💵 Dropped <strong>10 Gelo</strong> on the board! If the enemy doesn't step on it within 5 turns, their best piece IMPLODES!`);
+    targetMode = null;
+    return renderAll();
+  }
   if (tm.type === 'minefield') {
     if (target || activeMines.some(m => m.r === r && m.c === c)) return logMsg('⚠️ Tap an unmined empty square!');
     activeMines.push({ r, c, ownerColor: playerColor });
@@ -1451,7 +1595,6 @@ function handleTargetClick(r, c) {
     }
   }
 }
-
 function handleGameOver(playerWon, reason = '') {
   if (gameOverFlag) return;
   gameOverFlag = true;
@@ -1471,17 +1614,14 @@ function handleGameOver(playerWon, reason = '') {
     `${reason}`
   );
 }
-
 /* ========================================================================
    TACTICAL PLANNING ARROWS (L-SHAPED KNIGHT ARROWS)
-   ======================================================================== */
-function toggleArrowMode() {
+   ======================================================================== */function toggleArrowMode() {
   arrowDrawMode = !arrowDrawMode;
   const btn = document.getElementById('arrow-mode-btn');
   btn.textContent = arrowDrawMode ? '🏹 ON' : '🏹 Off';
   btn.classList.toggle('active-tab', arrowDrawMode);
 }
-
 function getSquareFromEvent(e) {
   const rect = document.getElementById('board-wrap').getBoundingClientRect();
   const cx = e.touches ? e.touches[0].clientX : e.clientX;
@@ -1491,7 +1631,6 @@ function getSquareFromEvent(e) {
   if (vr < 0 || vr > 7 || vc < 0 || vc > 7) return null;
   return playerColor === 'w' ? { r: vr, c: vc } : { r: 7 - vr, c: 7 - vc };
 }
-
 function renderArrows() {
   const svg = document.getElementById('arrow-layer');
   const defs = svg.querySelector('defs').outerHTML;
@@ -1509,7 +1648,6 @@ function renderArrows() {
   });
   svg.innerHTML = defs + paths;
 }
-
 const boardWrapEl = document.getElementById('board-wrap');
 boardWrapEl.addEventListener('pointerdown', e => {
   if (e.button === 2 || arrowDrawMode) arrowDragStart = getSquareFromEvent(e);
@@ -1526,18 +1664,15 @@ boardWrapEl.addEventListener('pointerup', e => {
     arrowDragStart = null;
   }
 });
-
 /* ========================================================================
    GACHA SHOP, PITY & INVENTORY MANAGEMENT
-   ======================================================================== */
-function adjBoost(type, delta) {
+   ======================================================================== */function adjBoost(type, delta) {
   gachaBoosts[type] = Math.max(0, Math.min(type === 'box' ? 5 : 2, gachaBoosts[type] + delta));
   document.getElementById('box-boost-num').textContent = gachaBoosts.box;
   document.getElementById('box-cost').textContent = 100 + gachaBoosts.box * 100;
   document.getElementById('ench-boost-num').textContent = gachaBoosts.enchant;
   document.getElementById('ench-cost').textContent = 300 + gachaBoosts.enchant * 300;
 }
-
 function rollWeightedRarity(boost, minIdx = 0) {
   const adj = RARITIES.map((r, idx) => ({ ...r, w: idx < minIdx ? 0 : r.weight * Math.pow(1 + boost * 0.45, idx) }));
   let roll = Math.random() * adj.reduce((s, r) => s + r.w, 0);
@@ -1547,7 +1682,6 @@ function rollWeightedRarity(boost, minIdx = 0) {
   }
   return RARITIES[minIdx]?.name || 'Uncommon';
 }
-
 function rollGacha(type) {
   const cost = type === 'box' ? 100 + gachaBoosts.box * 100 : 300 + gachaBoosts.enchant * 300;
   if (save.gelo < cost) return logMsg('⚠️ Not enough Gelo!');
@@ -1583,7 +1717,6 @@ function rollGacha(type) {
     showGachaPopup(won.rarity, PIECE_META[won.piece].w, won.name, `${PIECE_META[won.piece].name} (Owned: ${save.ownedEnchants[won.id]})${pity ? ' • ✨ PITY!' : ''}`, won.desc);
   }
 }
-
 function showGachaPopup(rarity, icon, name, targetText, desc) {
   const modal = document.getElementById('gacha-modal');
   const card = document.getElementById('gacha-card');
@@ -1601,9 +1734,7 @@ function showGachaPopup(rarity, icon, name, targetText, desc) {
   document.getElementById('gacha-desc').textContent = desc;
   modal.classList.add('open');
 }
-
 const closeGacha = () => document.getElementById('gacha-modal').classList.remove('open');
-
 function openPiecePicker(title, keys, onPick) {
   const modal = document.getElementById('picker-modal');
   const grid = document.getElementById('picker-grid');
@@ -1617,31 +1748,24 @@ function openPiecePicker(title, keys, onPick) {
   });
   modal.classList.add('open');
 }
-
 function stretchBox() {
   if (save.boxSlots < 4 && save.gelo >= 500) { save.gelo -= 500; save.boxSlots++; commitSave(); renderInventory(); }
-}
-function stretchSelectedPiece() {
+}function stretchSelectedPiece() {
   if (save.pieceSlots[invSelectedPiece] < 6 && save.gelo >= 500) { save.gelo -= 500; save.pieceSlots[invSelectedPiece]++; commitSave(); renderInventory(); }
-}
-function addEquipBox(id) {
+}function addEquipBox(id) {
   if (save.equippedBox.length < save.boxSlots && save.equippedBox.filter(x => x === id).length < (save.ownedBox[id] || 0)) {
     save.equippedBox.push(id);
     commitSave();
     renderInventory();
   }
-}
-function removeEquipBox(idx) { save.equippedBox.splice(idx, 1); commitSave(); renderInventory(); }
-function addEquipEnchant(id) {
+}function removeEquipBox(idx) { save.equippedBox.splice(idx, 1); commitSave(); renderInventory(); }function addEquipEnchant(id) {
   const list = save.equippedEnchants[invSelectedPiece];
   if (list.length < save.pieceSlots[invSelectedPiece] && list.filter(x => x === id).length < (save.ownedEnchants[id] || 0)) {
     list.push(id);
     commitSave();
     renderInventory();
   }
-}
-function removeEquipEnchant(idx) { save.equippedEnchants[invSelectedPiece].splice(idx, 1); commitSave(); renderInventory(); }
-
+}function removeEquipEnchant(idx) { save.equippedEnchants[invSelectedPiece].splice(idx, 1); commitSave(); renderInventory(); }
 function sellDuplicateBox(id) {
   const owned = save.ownedBox[id] || 0;
   const def = BOX_CATALOG[id];
@@ -1655,7 +1779,6 @@ function sellDuplicateBox(id) {
   commitSave();
   renderInventory();
 }
-
 function sellDuplicateEnchant(id) {
   const owned = save.ownedEnchants[id] || 0;
   const def = ENCHANT_CATALOG.find(e => e.id === id);
@@ -1670,28 +1793,28 @@ function sellDuplicateEnchant(id) {
   commitSave();
   renderInventory();
 }
-
 /* ========================================================================
    VFX & RENDERING
-   ======================================================================== */
-function triggerSkyBeam(vCol) {
+   ======================================================================== */function triggerSkyBeam(vCol) {
   const beam = document.createElement('div');
   beam.className = 'sky-beam';
   beam.style.left = `${vCol * 12.5}%`;
   document.getElementById('board-wrap').appendChild(beam);
   setTimeout(() => beam.remove(), 900);
 }
-
 function spawnSandevistanGhost(r, c, piece) {
-  const sqEl = document.querySelector(`.sq[data-r="${r}"][data-c="${c}"]`);
-  if (!sqEl) return;
+  const wrap = document.getElementById('board-wrap');
+  if (!wrap) return;
+  const vCol = playerColor === 'w' ? c : 7 - c;
+  const vRow = playerColor === 'w' ? r : 7 - r;
   const g = document.createElement('div');
-  g.className = 'sandi-ghost';
+  g.className = `sandi-board-ghost piece ${piece.color === 'w' ? 'white' : 'black'}`;
+  g.style.left = `${vCol * 12.5}%`;
+  g.style.top = `${vRow * 12.5}%`;
   g.textContent = PIECE_META[piece.type][piece.color];
-  sqEl.appendChild(g);
-  setTimeout(() => g.remove(), 1400);
+  wrap.appendChild(g);
+  setTimeout(() => g.remove(), 1500);
 }
-
 function renderAll() {
   commitSave();
   const wChk = isSideInCheck('w'), bChk = isSideInCheck('b'), curChk = turn === 'w' ? wChk : bChk;
@@ -1719,6 +1842,7 @@ function renderAll() {
     if (targetMode) {
       const tm = targetMode, t = board[r][c];
       const ok = (tm.type === 'summon' && isValidSummonSquare(r, c, playerColor)) ||
+        (tm.type === 'oh_a_dollar' && !t && !activeDollars.some(d => d.r === r && d.c === c)) ||
         (tm.type === 'minefield' && !t && !activeMines.some(m => m.r === r && m.c === c)) ||
         (tm.type === 'necromancy' && !t && (playerColor === 'w' ? r >= 6 : r <= 1)) ||
         (tm.type === 'bomberman' && t?.color === botColor && !isRoyal(t)) ||
@@ -1743,6 +1867,14 @@ function renderAll() {
       mDot.style.cssText = 'position:absolute; bottom:3px; right:4px; font-size:0.65rem; opacity:0.85; pointer-events:none; z-index:3;';
       mDot.textContent = '💥';
       sq.appendChild(mDot);
+    }
+
+    const dol = activeDollars.find(d => d.r === r && d.c === c);
+    if (dol) {
+      const dBadge = document.createElement('div');
+      dBadge.className = 'dollar-bait';
+      dBadge.innerHTML = `<span>💵</span><small>10G (${dol.turnsLeft}T)</small>`;
+      sq.appendChild(dBadge);
     }
 
     const p = board[r][c];
@@ -1814,7 +1946,6 @@ function renderAll() {
     enchHud.innerHTML = `<div style="font-size:0.72rem; color:var(--muted);">Tap one of your pieces.</div>`;
   }
 }
-
 function onSquareClick(r, c) {
   if (arrowDrawMode || turn !== playerColor || gameOverFlag) return;
   if (arrows.length) { arrows = []; renderArrows(); }
@@ -1837,7 +1968,6 @@ function onSquareClick(r, c) {
   }
   renderAll();
 }
-
 function renderInventory() {
   document.getElementById('box-slot-count').textContent = `${save.equippedBox.length}/${save.boxSlots}`;
   const eqBoxBar = document.getElementById('eq-box-bar');
@@ -1955,7 +2085,6 @@ function renderInventory() {
     enchList.appendChild(m);
   }
 }
-
 function switchView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   ['play', 'inv', 'shop'].forEach(t => {
@@ -1966,16 +2095,13 @@ function switchView(name) {
   if (name === 'inv') renderInventory();
   if (name === 'play') renderAll();
 }
-
 function selectBot(botKey) {
   currentBot = botKey;
   document.querySelectorAll('.bot-btn').forEach(b => b.classList.remove('active-tab'));
   document.getElementById(`bot-${botKey}`).classList.add('active-tab');
   startNewGame();
 }
-
-function grantDebugGelo() { save.gelo += 500; commitSave(); }
-function resetSave() {
+function grantDebugGelo() { save.gelo += 500; commitSave(); }function resetSave() {
   localStorage.removeItem('illess_save_v5');
   save = structuredClone(DEFAULT_SAVE);
   commitSave();
@@ -1986,3 +2112,5 @@ function resetSave() {
 applyUiMode();
 commitSave();
 startNewGame();
+
+
